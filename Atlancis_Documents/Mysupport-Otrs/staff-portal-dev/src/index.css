@@ -1,0 +1,385 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===================================
+   ANIMATIONS
+   =================================== */
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* ===================================
+   GLOBAL RESETS & BASE STYLES
+   =================================== */
+
+@layer utilities {
+  .min-h-screen-full {
+    min-height: 100vh;
+  }
+  .content-area {
+    min-height: calc(100vh - 200px);
+  }
+}
+
+@layer base {
+  html, body {
+    @apply overflow-hidden h-screen;
+  }
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* ===================================
+   GLOBAL HEADING COLOR - #292563
+   =================================== */
+h1, h2, h3, h4, h5, h6,
+.ant-typography h1,
+.ant-typography h2,
+.ant-typography h3,
+.ant-typography h4,
+.ant-typography h5,
+.ant-typography h6 {
+  color: #292563 !important;
+}
+
+/* ===================================
+   SIDEBAR STYLING
+   =================================== */
+
+/* Sidebar background - WHITE */
+.ant-pro-sider,
+.ant-layout-sider {
+  background: white !important;
+  border-right: none !important;
+  box-shadow: none !important;
+}
+
+/* Menu background - WHITE */
+.ant-pro-sider .ant-menu,
+.ant-layout-sider .ant-menu {
+  background: white !important;
+}
+
+/* Parent submenu items - Default state (inactive) */
+.ant-pro-sider .ant-menu-submenu > .ant-menu-submenu-title,
+.ant-layout-sider .ant-menu-submenu > .ant-menu-submenu-title {
+  background: transparent !important;
+  color: #292563 !important;
+  font-weight: 500 !important;
+  margin: 8px 12px !important;
+  border-radius: 0 24px 24px 0 !important;
+  padding-left: 20px !important;
+  height: 40px !important;
+  line-height: 40px !important;
+}
+
+.ant-pro-sider .ant-menu-submenu > .ant-menu-submenu-title:hover,
+.ant-layout-sider .ant-menu-submenu > .ant-menu-submenu-title:hover {
+  background: #f9fafb !important;
+  color: #292563 !important;
+}
+
+/* Parent submenu items - Active/Selected state (yellow pill) */
+.ant-pro-sider .ant-menu-submenu-selected > .ant-menu-submenu-title,
+.ant-pro-sider .ant-menu-submenu-open > .ant-menu-submenu-title,
+.ant-layout-sider .ant-menu-submenu-selected > .ant-menu-submenu-title,
+.ant-layout-sider .ant-menu-submenu-open > .ant-menu-submenu-title {
+  background: #FBAB04 !important;
+  color: white !important;
+}
+
+.ant-pro-sider .ant-menu-submenu-selected > .ant-menu-submenu-title:hover,
+.ant-pro-sider .ant-menu-submenu-open > .ant-menu-submenu-title:hover,
+.ant-layout-sider .ant-menu-submenu-selected > .ant-menu-submenu-title:hover,
+.ant-layout-sider .ant-menu-submenu-open > .ant-menu-submenu-title:hover {
+  background: #e09a03 !important;
+  color: white !important;
+}
+
+/* Parent icon and arrow - Default color for inactive */
+.ant-pro-sider .ant-menu-submenu-title .anticon,
+.ant-pro-sider .ant-menu-submenu-arrow,
+.ant-layout-sider .ant-menu-submenu-title .anticon,
+.ant-layout-sider .ant-menu-submenu-arrow {
+  color: #292563 !important;
+}
+
+/* Parent icon and arrow - White when active */
+.ant-pro-sider .ant-menu-submenu-selected > .ant-menu-submenu-title .anticon,
+.ant-pro-sider .ant-menu-submenu-selected > .ant-menu-submenu-title .ant-menu-submenu-arrow,
+.ant-pro-sider .ant-menu-submenu-open > .ant-menu-submenu-title .anticon,
+.ant-pro-sider .ant-menu-submenu-open > .ant-menu-submenu-title .ant-menu-submenu-arrow,
+.ant-layout-sider .ant-menu-submenu-selected > .ant-menu-submenu-title .anticon,
+.ant-layout-sider .ant-menu-submenu-selected > .ant-menu-submenu-title .ant-menu-submenu-arrow,
+.ant-layout-sider .ant-menu-submenu-open > .ant-menu-submenu-title .anticon,
+.ant-layout-sider .ant-menu-submenu-open > .ant-menu-submenu-title .ant-menu-submenu-arrow {
+  color: white !important;
+}
+
+/* SVG icons inside submenu - maintain color for inactive */
+.ant-pro-sider .ant-menu-submenu > .ant-menu-submenu-title img,
+.ant-layout-sider .ant-menu-submenu > .ant-menu-submenu-title img {
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+/* SVG icons inside submenu - white filter when active */
+.ant-pro-sider .ant-menu-submenu-selected > .ant-menu-submenu-title img,
+.ant-pro-sider .ant-menu-submenu-open > .ant-menu-submenu-title img,
+.ant-layout-sider .ant-menu-submenu-selected > .ant-menu-submenu-title img,
+.ant-layout-sider .ant-menu-submenu-open > .ant-menu-submenu-title img {
+  filter: brightness(0) invert(1) !important;
+}
+
+/* Submenu container - white background with left border */
+.ant-pro-sider .ant-menu-sub.ant-menu-inline,
+.ant-layout-sider .ant-menu-sub.ant-menu-inline {
+  background: white !important;
+  padding-left: 0 !important;
+  border-left: 2px solid #e5e7eb !important;
+  margin-left: 32px !important;
+}
+
+/* Children items - Grey text */
+.ant-pro-sider .ant-menu-sub.ant-menu-inline .ant-menu-item,
+.ant-layout-sider .ant-menu-sub.ant-menu-inline .ant-menu-item {
+  background: transparent !important;
+  color: #9ca3af !important;
+  font-weight: 400 !important;
+  padding-left: 40px !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  height: 40px !important;
+  line-height: 40px !important;
+  font-size: 14px !important;
+}
+
+.ant-pro-sider .ant-menu-sub.ant-menu-inline .ant-menu-item:hover,
+.ant-layout-sider .ant-menu-sub.ant-menu-inline .ant-menu-item:hover {
+  background: #f9fafb !important;
+  color: #6b7280 !important;
+}
+
+.ant-pro-sider .ant-menu-sub.ant-menu-inline .ant-menu-item-selected,
+.ant-layout-sider .ant-menu-sub.ant-menu-inline .ant-menu-item-selected {
+  background: #f3f4f6 !important;
+  color: #111827 !important;
+  font-weight: 500 !important;
+  border-radius: 0 !important;
+}
+
+/* Remove after element from children */
+.ant-pro-sider .ant-menu-sub.ant-menu-inline .ant-menu-item::after,
+.ant-layout-sider .ant-menu-sub.ant-menu-inline .ant-menu-item::after {
+  display: none !important;
+  border: none !important;
+}
+
+/* Remove default menu item borders */
+.ant-pro-sider .ant-menu-item::after,
+.ant-layout-sider .ant-menu-item::after {
+  border-right: none !important;
+}
+
+/* ===================================
+   COLLAPSED SIDEBAR - Icon Only
+   =================================== */
+
+/* Collapsed submenu - Default (inactive) */
+.ant-pro-sider-collapsed .ant-menu-submenu > .ant-menu-submenu-title,
+.ant-layout-sider-collapsed .ant-menu-submenu > .ant-menu-submenu-title {
+  background: transparent !important;
+  color: #292563 !important;
+  border-radius: 0 24px 24px 0 !important;
+  margin: 8px 4px !important;
+  padding-left: 0 !important;
+  height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* Collapsed submenu - Active/Selected (yellow pill) */
+.ant-pro-sider-collapsed .ant-menu-submenu-selected > .ant-menu-submenu-title,
+.ant-pro-sider-collapsed .ant-menu-submenu-open > .ant-menu-submenu-title,
+.ant-layout-sider-collapsed .ant-menu-submenu-selected > .ant-menu-submenu-title,
+.ant-layout-sider-collapsed .ant-menu-submenu-open > .ant-menu-submenu-title {
+  background: #FBAB04 !important;
+  color: white !important;
+}
+
+.ant-pro-sider-collapsed .ant-menu-submenu-arrow,
+.ant-layout-sider-collapsed .ant-menu-submenu-arrow {
+  display: none !important;
+}
+
+/* Collapsed icons - Default color */
+.ant-pro-sider-collapsed .ant-menu-submenu-title .anticon,
+.ant-layout-sider-collapsed .ant-menu-submenu-title .anticon {
+  margin: 0 !important;
+  font-size: 18px !important;
+  color: #292563 !important;
+}
+
+/* Collapsed icons - White when active */
+.ant-pro-sider-collapsed .ant-menu-submenu-selected > .ant-menu-submenu-title .anticon,
+.ant-pro-sider-collapsed .ant-menu-submenu-open > .ant-menu-submenu-title .anticon,
+.ant-layout-sider-collapsed .ant-menu-submenu-selected > .ant-menu-submenu-title .anticon,
+.ant-layout-sider-collapsed .ant-menu-submenu-open > .ant-menu-submenu-title .anticon {
+  color: white !important;
+}
+
+/* Collapsed SVG icons - Default (keep original color) */
+.ant-pro-sider-collapsed .ant-menu-submenu > .ant-menu-submenu-title img,
+.ant-layout-sider-collapsed .ant-menu-submenu > .ant-menu-submenu-title img {
+  filter: none !important;
+}
+
+/* Collapsed SVG icons - White when active */
+.ant-pro-sider-collapsed .ant-menu-submenu-selected > .ant-menu-submenu-title img,
+.ant-pro-sider-collapsed .ant-menu-submenu-open > .ant-menu-submenu-title img,
+.ant-layout-sider-collapsed .ant-menu-submenu-selected > .ant-menu-submenu-title img,
+.ant-layout-sider-collapsed .ant-menu-submenu-open > .ant-menu-submenu-title img {
+  filter: brightness(0) invert(1) !important;
+}
+
+.ant-pro-sider-collapsed .ant-menu-sub,
+.ant-layout-sider-collapsed .ant-menu-sub {
+  display: none !important;
+}
+
+.ant-pro-sider-collapsed .ant-menu-item,
+.ant-layout-sider-collapsed .ant-menu-item {
+  background: transparent !important;
+  border-radius: 0 24px 24px 0 !important;
+  margin: 8px 4px !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 40px !important;
+}
+
+.ant-pro-sider-collapsed .ant-menu-item-selected,
+.ant-layout-sider-collapsed .ant-menu-item-selected {
+  background: #FBAB04 !important;
+}
+
+/* ===================================
+   REMOVE BORDERS - Smooth Layout
+   =================================== */
+
+.ant-layout-header,
+.ant-pro-layout-header,
+.ant-pro-top-nav-header,
+.ant-pro-base-menu-header {
+  border-bottom: none !important;
+  box-shadow: none !important;
+}
+
+.ant-pro-layout {
+  border: none !important;
+}
+
+/* ===================================
+   LOGO SIZING
+   =================================== */
+
+.ant-pro-layout-logo img,
+.ant-pro-global-header-logo img {
+  height: 75px !important;
+  width: auto !important;
+  max-height: 75px !important;
+}
+
+.ant-pro-layout-logo,
+.ant-pro-global-header-logo {
+  height: auto !important;
+  padding: 8px 12px !important;
+}
+
+.ant-pro-sider-logo {
+  height: auto !important;
+  padding: 12px !important;
+}
+
+.ant-pro-sider-logo img {
+  height: 60px !important;
+  width: auto !important;
+}
+
+/* ===================================
+   GLOBAL SEARCH BAR (Header)
+   =================================== */
+
+.custom-search-input {
+  background: #f5f5f5 !important;
+  border: none !important;
+  border-radius: 24px !important;
+  padding: 8px 20px !important;
+  font-size: 14px !important;
+}
+
+.custom-search-input:hover,
+.custom-search-input:focus {
+  background: #eeeeee !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.custom-search-input input {
+  background: transparent !important;
+  color: #666 !important;
+}
+
+.custom-search-input input::placeholder {
+  color: #999 !important;
+}
+
+.custom-search-input .ant-input-prefix {
+  margin-right: 12px !important;
+}
+
+/* ===================================
+   CUSTOM SCROLLBAR (Global)
+   =================================== */
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #a3a3a3 #eae8e8;
+  scroll-behavior: smooth;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #eae8e8;
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #a3a3a3;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #8a8a8a;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:active {
+  background-color: #737373;
+}

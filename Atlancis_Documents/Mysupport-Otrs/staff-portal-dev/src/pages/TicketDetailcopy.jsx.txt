@@ -1,0 +1,1203 @@
+import { memo, useState, useEffect } from 'react';
+import { Button, Tag, Input, Upload, message, Modal, Select, Dropdown, Menu } from 'antd';
+import { ArrowLeftOutlined, UploadOutlined, CheckCircleOutlined, CloseCircleOutlined, DownOutlined, SearchOutlined } from '@ant-design/icons';
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
+
+const { TextArea, Search } = Input;
+const { Option } = Select;
+
+const TicketDetail = ({ ticketData, onClose }) => {
+  const [replyText, setReplyText] = useState('');
+  const [fileList, setFileList] = useState([]);
+  const [closeModalVisible, setCloseModalVisible] = useState(false);
+  const [closeType, setCloseType] = useState(''); // 'successful' or 'unsuccessful'
+  const [closeNote, setCloseNote] = useState('');
+  const [closeReason, setCloseReason] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  if (!ticketData) return null;
+
+  const statusColors = {
+    'NEW': '#f44336',
+    'Open': '#1890ff',
+    'In Progress': '#faad14',
+    'Pending': '#fa8c16',
+    'Closed': '#8c8c8c',
+  };
+
+  const priorityColors = {
+    'Urgent': '#ff3838',
+    'High': '#ff4757',
+    'Medium': '#ffa726',
+    'Normal': '#3742fa',
+    'Low': '#4caf50',
+  };
+
+  // Rich Text Editor Modules Configuration
+  const editorModules = {
+    toolbar: [
+      [{ 'header': [1, 2, 3, 4, 5, 6, false] }],
+      [{ 'font': [] }],
+      [{ 'size': ['small', false, 'large', 'huge'] }],
+      ['bold', 'italic', 'underline', 'strike'],
+      [{ 'color': [] }, { 'background': [] }],
+      [{ 'script': 'sub'}, { 'script': 'super' }],
+      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      [{ 'indent': '-1'}, { 'indent': '+1' }],
+      [{ 'align': [] }],
+      ['blockquote', 'code-block'],
+      ['link', 'image'],
+      ['clean']
+    ],
+  };
+
+  // Rich Text Editor Formats
+  const editorFormats = [
+    'header', 'font', 'size',
+    'bold', 'italic', 'underline', 'strike',
+    'color', 'background',
+    'script',
+    'list', 'bullet', 'indent',
+    'align',
+    'blockquote', 'code-block',
+    'link', 'image'
+  ];
+
+  // Znuny API close ticket function
+  const closeTicketInZnuny = async (ticketId, status, notes, reason) => {
+    try {
+      setLoading(true);
+      
+      const response = await fetch(`YOUR_ZNUNY_API_URL/Ticket/${ticketId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Basic ' + btoa('YOUR_USERNAME:YOUR_PASSWORD'),
+        },
+        body: JSON.stringify({
+          Ticket: {
+            State: status === 'successful' ? 'closed successful' : 'closed unsuccessful',
+          },
+          Article: {
+            Subject: `Ticket closed ${status}`,
+            Body: notes || `Ticket has been closed ${status}. ${reason ? `Reason: ${reason}` : ''}`,
+            ContentType: 'text/html; charset=utf8',
+            ArticleType: 'note-internal',
+            SenderType: 'agent',
+            HistoryType: 'AddNote',
+            HistoryComment: `Closed ${status}`,
+          }
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to close ticket in Znuny');
+      }
+
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('Error closing ticket:', error);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCloseTicket = (type) => {
+    setCloseType(type);
+    setCloseModalVisible(true);
+    setCloseNote('');
+    setCloseReason('');
+  };
+
+  const handleConfirmClose = async () => {
+    if (!closeReason) {
+      message.warning('Please select a reason for closing');
+      return;
+    }
+    
+    if (!closeNote.trim()) {
+      message.warning('Please enter closing notes');
+      return;
+    }
+
+    try {
+      await closeTicketInZnuny(
+        ticketData.ticketID,
+        closeType,
+        closeNote,
+        closeReason
+      );
+
+      message.success(
+        closeType === 'successful' 
+          ? 'Ticket closed successfully' 
+          : 'Ticket closed as unsuccessful'
+      );
+      
+      setCloseModalVisible(false);
+      
+      setTimeout(() => {
+        onClose();
+      }, 1000);
+      
+    } catch (error) {
+      message.error('Failed to close ticket. Please try again.');
+    }
+  };
+
+  const handleSendReply = async () => {
+    const textOnly = replyText.replace(/<[^>]*>/g, '').trim();
+    
+    if (!textOnly) {
+      message.warning('Please enter a reply message');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      
+      const response = await fetch(`YOUR_ZNUNY_API_URL/Ticket/${ticketData.ticketID}/Article`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Basic ' + btoa('YOUR_USERNAME:YOUR_PASSWORD'),
+        },
+        body: JSON.stringify({
+          Article: {
+            Subject: `Re: ${ticketData.title}`,
+            Body: replyText,
+            ContentType: 'text/html; charset=utf8',
+            ArticleType: 'note-external',
+            SenderType: 'agent',
+            HistoryType: 'AddNote',
+            HistoryComment: 'Agent reply',
+          }
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to send reply');
+      }
+
+      message.success('Reply sent successfully');
+      setReplyText('');
+      setFileList([]);
+    } catch (error) {
+      message.error('Failed to send reply. Please try again.');
+      console.error('Error sending reply:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const uploadProps = {
+    fileList,
+    beforeUpload: (file) => {
+      setFileList([...fileList, file]);
+      return false;
+    },
+    onRemove: (file) => {
+      const index = fileList.indexOf(file);
+      const newFileList = fileList.slice();
+      newFileList.splice(index, 1);
+      setFileList(newFileList);
+    },
+  };
+
+  // Expanded conversation data
+  const allConversations = [
+    {
+      id: 1,
+      type: 'system',
+      sender: 'System Email',
+      avatar: 'S',
+      time: '2024-11-13 14:30:00',
+      message: `Dear ${ticketData.customer || 'Customer'},
+
+Your ticket "${ticketData.title}" was created on ${ticketData.created || '2024-11-13 14:30:00'} in queue ${ticketData.queue} and has the number ${ticketData.ticket}.
+
+If you have questions, ask for your assigned Agent.
+
+Best regards,
+Servernah Delivery Team`
+    },
+    {
+      id: 2,
+      type: 'note',
+      sender: 'System',
+      avatar: 'S',
+      time: '2024-11-13 14:30:05',
+      note: 'Ticket created successfully through API.'
+    },
+    {
+      id: 3,
+      type: 'customer',
+      sender: ticketData.customer || 'John Smith',
+      avatar: 'C',
+      time: '2024-11-13 14:35:22',
+      message: `Hello,
+
+I'm experiencing issues with ${ticketData.title.toLowerCase()}. This has been happening since this morning and is affecting my work productivity.
+
+Could you please look into this urgently?
+
+Thank you.`
+    },
+    {
+      id: 4,
+      type: 'agent',
+      sender: ticketData.assignedAgent || 'Agent Mike',
+      avatar: 'A',
+      time: '2024-11-13 14:42:15',
+      message: `Hello ${ticketData.customer || 'John'},
+
+Thank you for reaching out. I've received your ticket and I'm currently investigating the issue.
+
+Could you please provide me with the following information:
+1. When exactly did the issue start?
+2. Have you tried restarting your system?
+3. Are you receiving any specific error messages?
+
+This will help me diagnose the problem more quickly.
+
+Best regards,
+${ticketData.assignedAgent || 'Agent Mike'}`
+    },
+    {
+      id: 5,
+      type: 'customer',
+      sender: ticketData.customer || 'John Smith',
+      avatar: 'C',
+      time: '2024-11-13 14:55:30',
+      message: `Hi,
+
+To answer your questions:
+1. The issue started around 8:00 AM this morning
+2. Yes, I've tried restarting twice but the problem persists
+3. I'm getting error code: ERR_CONNECTION_TIMEOUT
+
+Please let me know what else I can do.
+
+Thanks!`
+    },
+    {
+      id: 6,
+      type: 'note',
+      sender: ticketData.assignedAgent || 'Agent Mike',
+      avatar: 'A',
+      time: '2024-11-13 15:10:45',
+      note: 'Internal Note: Checked system logs. Found network connectivity issues on customer\'s subnet. Escalating to Network team for investigation.'
+    },
+    {
+      id: 7,
+      type: 'agent',
+      sender: ticketData.assignedAgent || 'Agent Mike',
+      avatar: 'A',
+      time: '2024-11-13 15:15:20',
+      message: `Hello again,
+
+I've identified the root cause of the issue. It appears to be related to network connectivity in your area. Our Network team is currently working on resolving this.
+
+I've escalated this ticket to high priority and we should have this resolved within the next 2 hours.
+
+I'll keep you updated on the progress.
+
+Best regards,
+${ticketData.assignedAgent || 'Agent Mike'}`
+    },
+    {
+      id: 8,
+      type: 'system',
+      sender: 'System',
+      avatar: 'S',
+      time: '2024-11-13 15:15:25',
+      note: 'Ticket priority changed from Medium to High'
+    },
+    {
+      id: 9,
+      type: 'agent',
+      sender: 'Network Team',
+      avatar: 'N',
+      time: '2024-11-13 16:30:15',
+      message: `Update from Network Team:
+
+We've implemented a fix for the connectivity issue affecting your subnet. The problem was caused by a faulty router configuration that has now been corrected.
+
+Could you please test your connection and confirm if the issue is resolved?
+
+Network Operations Team`
+    },
+    {
+      id: 10,
+      type: 'customer',
+      sender: ticketData.customer || 'John Smith',
+      avatar: 'C',
+      time: '2024-11-13 16:45:50',
+      message: `Hi Team,
+
+Great news! The issue appears to be resolved. I'm able to connect without any problems now.
+
+Thank you so much for the quick response and resolution!
+
+Appreciate your help.`
+    },
+    {
+      id: 11,
+      type: 'agent',
+      sender: ticketData.assignedAgent || 'Agent Mike',
+      avatar: 'A',
+      time: '2024-11-13 16:50:30',
+      message: `Excellent news!
+
+I'm glad we were able to resolve this quickly. If you experience any further issues, please don't hesitate to reach out.
+
+I'll now mark this ticket as resolved. You should receive a satisfaction survey shortly - we'd appreciate your feedback.
+
+Thank you for your patience!
+
+Best regards,
+${ticketData.assignedAgent || 'Agent Mike'}`
+    },
+    {
+      id: 12,
+      type: 'note',
+      sender: ticketData.assignedAgent || 'Agent Mike',
+      avatar: 'A',
+      time: '2024-11-13 16:51:00',
+      note: 'Resolution confirmed by customer. Ticket ready to be closed. Total resolution time: 2 hours 21 minutes.'
+    }
+  ];
+
+  // Filter conversations based on search query
+  const filteredConversations = allConversations.filter(conv => {
+    if (!searchQuery.trim()) return true;
+    
+    const query = searchQuery.toLowerCase();
+    const senderMatch = conv.sender.toLowerCase().includes(query);
+    const timeMatch = conv.time.toLowerCase().includes(query);
+    const messageMatch = conv.message ? conv.message.toLowerCase().includes(query) : false;
+    const noteMatch = conv.note ? conv.note.toLowerCase().includes(query) : false;
+    
+    return senderMatch || timeMatch || messageMatch || noteMatch;
+  });
+
+  // Highlight search text in content
+  const highlightText = (text, query) => {
+    if (!query.trim()) return text;
+    
+    const parts = text.split(new RegExp(`(${query})`, 'gi'));
+    return parts.map((part, index) => 
+      part.toLowerCase() === query.toLowerCase() 
+        ? <mark key={index} style={{ backgroundColor: '#fff566', padding: '0 2px' }}>{part}</mark>
+        : part
+    );
+  };
+
+  const closeReasons = [
+    'Issue Resolved',
+    'Customer Request',
+    'Duplicate Ticket',
+    'Cannot Reproduce',
+    'Not a Bug',
+    'Out of Scope',
+    'Customer Not Responding',
+    'Technical Limitation',
+    'Other'
+  ];
+
+  // Dropdown menu for close options
+  const closeMenu = (
+    <Menu
+      onClick={({ key }) => handleCloseTicket(key)}
+      items={[
+        {
+          key: 'successful',
+          icon: <CheckCircleOutlined />,
+          label: 'Close Successfully',
+        },
+        {
+          key: 'unsuccessful',
+          icon: <CloseCircleOutlined />,
+          label: 'Close Unsuccessfully',
+        },
+      ]}
+    />
+  );
+
+  return (
+    <div style={{ 
+      backgroundColor: '#f5f5f5', 
+      minHeight: '100vh',
+      padding: '20px 40px'
+    }}>
+      {/* Header */}
+      <div style={{ 
+        display: 'flex', 
+        justifyContent: 'space-between', 
+        alignItems: 'center',
+        marginBottom: '20px'
+      }}>
+        <h1 style={{ 
+          fontSize: '24px', 
+          fontWeight: 600,
+          color: '#333',
+          margin: 0
+        }}>
+          Ticket #{ticketData.ticket}
+        </h1>
+        <div style={{ display: 'flex', gap: '12px' }}>
+          <Button 
+            icon={<ArrowLeftOutlined />}
+            onClick={onClose}
+            style={{ 
+              borderRadius: '4px',
+              height: '40px',
+              padding: '0 20px'
+            }}
+          >
+            Back to list
+          </Button>
+          <Dropdown overlay={closeMenu} trigger={['click']}>
+            <Button 
+              danger
+              style={{ 
+                borderRadius: '4px',
+                height: '40px',
+                padding: '0 20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              Close Ticket <DownOutlined />
+            </Button>
+          </Dropdown>
+        </div>
+      </div>
+
+      {/* Ticket Info Bar */}
+      <div style={{ 
+        backgroundColor: '#fff',
+        borderRadius: '8px',
+        padding: '20px 24px',
+        marginBottom: '20px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
+      }}>
+        {/* First Row */}
+        <div style={{ 
+          display: 'grid',
+          gridTemplateColumns: 'repeat(5, 1fr)',
+          gap: '24px',
+          marginBottom: '20px',
+          paddingBottom: '20px',
+          borderBottom: '1px solid #f0f0f0'
+        }}>
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              color: '#666',
+              marginBottom: '8px',
+              fontWeight: 500
+            }}>
+              Subject
+            </div>
+            <div style={{ 
+              fontSize: '14px', 
+              color: '#333',
+              fontWeight: 600
+            }}>
+              {ticketData.title}
+            </div>
+          </div>
+          
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              color: '#666',
+              marginBottom: '8px',
+              fontWeight: 500
+            }}>
+              Status
+            </div>
+            <Tag 
+              color={statusColors[ticketData.state] || '#1890ff'}
+              style={{ 
+                fontSize: '12px',
+                padding: '2px 12px',
+                borderRadius: '4px',
+                border: 'none',
+                fontWeight: 600
+              }}
+            >
+              {ticketData.state === 'New' ? 'NEW' : ticketData.state}
+            </Tag>
+          </div>
+          
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              color: '#666',
+              marginBottom: '8px',
+              fontWeight: 500
+            }}>
+              Queue
+            </div>
+            <Tag 
+              color="blue"
+              style={{ 
+                fontSize: '12px',
+                padding: '2px 12px',
+                borderRadius: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              {ticketData.queue}
+            </Tag>
+          </div>
+          
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              color: '#666',
+              marginBottom: '8px',
+              fontWeight: 500
+            }}>
+              Ticket Type
+            </div>
+            <Tag 
+              color="purple"
+              style={{ 
+                fontSize: '12px',
+                padding: '2px 12px',
+                borderRadius: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              {ticketData.type}
+            </Tag>
+          </div>
+          
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              color: '#666',
+              marginBottom: '8px',
+              fontWeight: 500
+            }}>
+              Priority
+            </div>
+            <Tag 
+              color={priorityColors[ticketData.priority]}
+              style={{ 
+                fontSize: '12px',
+                padding: '2px 12px',
+                borderRadius: '4px',
+                border: 'none',
+                fontWeight: 600
+              }}
+            >
+              3 {ticketData.priority.toLowerCase()}
+            </Tag>
+          </div>
+        </div>
+
+        {/* Second Row */}
+        <div style={{ 
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: '24px'
+        }}>
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              color: '#666',
+              marginBottom: '8px',
+              fontWeight: 500
+            }}>
+              Created On
+            </div>
+            <div style={{ 
+              fontSize: '14px', 
+              color: '#333',
+              fontWeight: 600
+            }}>
+              {ticketData.created || '2024-11-13 14:30:00'}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ 
+              fontSize: '12px', 
+              color: '#666',
+              marginBottom: '8px',
+              fontWeight: 500
+            }}>
+              Created By
+            </div>
+            <div style={{ 
+              fontSize: '14px', 
+              color: '#333',
+              fontWeight: 600
+            }}>
+              {ticketData.customer || 'John Smith'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div style={{ display: 'flex', gap: '20px' }}>
+        {/* Conversation Section */}
+        <div style={{ flex: 1 }}>
+          <div style={{ 
+            backgroundColor: '#fff',
+            borderRadius: '8px',
+            padding: '24px',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+            maxHeight: '600px',
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px',
+              flexShrink: 0
+            }}>
+              <h2 style={{ 
+                fontSize: '18px',
+                fontWeight: 600,
+                color: '#333',
+                margin: 0
+              }}>
+                Conversation
+              </h2>
+              
+              {/* Search Input */}
+              <Search
+                placeholder="Search by sender, date, or content..."
+                allowClear
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ width: 350 }}
+                prefix={<SearchOutlined style={{ color: '#999' }} />}
+              />
+            </div>
+
+            {/* Search Results Info */}
+            {searchQuery && (
+              <div style={{
+                padding: '8px 12px',
+                backgroundColor: '#e6f7ff',
+                border: '1px solid #91d5ff',
+                borderRadius: '4px',
+                marginBottom: '16px',
+                fontSize: '13px',
+                color: '#0050b3',
+                flexShrink: 0
+              }}>
+                Found {filteredConversations.length} result{filteredConversations.length !== 1 ? 's' : ''} for "{searchQuery}"
+              </div>
+            )}
+
+            {/* No Results Message */}
+            {searchQuery && filteredConversations.length === 0 && (
+              <div style={{
+                textAlign: 'center',
+                padding: '40px 20px',
+                color: '#999'
+              }}>
+                <SearchOutlined style={{ fontSize: '48px', marginBottom: '16px', color: '#d9d9d9' }} />
+                <p style={{ fontSize: '16px', marginBottom: '8px', color: '#666' }}>No results found</p>
+                <p style={{ fontSize: '14px', color: '#999' }}>Try adjusting your search terms</p>
+              </div>
+            )}
+
+            {/* Scrollable conversation container */}
+            {filteredConversations.length > 0 && (
+              <div style={{
+                flex: 1,
+                overflowY: 'auto',
+                overflowX: 'hidden',
+                paddingRight: '8px'
+              }}>
+                {filteredConversations.map((conv) => (
+                  <div 
+                    key={conv.id}
+                    style={{ 
+                      marginBottom: '20px',
+                      paddingBottom: '20px',
+                      borderBottom: conv.id !== filteredConversations[filteredConversations.length - 1].id ? '1px solid #f0f0f0' : 'none'
+                    }}
+                  >
+                    <div style={{ 
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      marginBottom: '12px'
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={{
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          backgroundColor: 
+                            conv.type === 'system' ? '#1890ff' : 
+                            conv.type === 'agent' ? '#52c41a' : 
+                            conv.type === 'customer' ? '#722ed1' :
+                            conv.type === 'note' ? '#fa8c16' : '#1890ff',
+                          color: '#fff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 600,
+                          fontSize: '14px',
+                          flexShrink: 0
+                        }}>
+                          {conv.avatar}
+                        </div>
+                        <div>
+                          <div style={{ 
+                            fontSize: '14px',
+                            fontWeight: 600,
+                            color: '#333'
+                          }}>
+                            {highlightText(conv.sender, searchQuery)}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ 
+                        fontSize: '12px',
+                        color: '#999',
+                        flexShrink: 0,
+                        marginLeft: '12px'
+                      }}>
+                        {highlightText(conv.time, searchQuery)}
+                      </div>
+                    </div>
+                    
+                    {conv.message && (
+                      <div style={{ 
+                        fontSize: '14px',
+                        color: '#666',
+                        lineHeight: '1.6',
+                        whiteSpace: 'pre-line',
+                        marginLeft: '44px',
+                        wordBreak: 'break-word'
+                      }}>
+                        {highlightText(conv.message, searchQuery)}
+                      </div>
+                    )}
+                    
+                    {conv.note && (
+                      <div style={{
+                        backgroundColor: '#fffbe6',
+                        border: '1px solid #ffe58f',
+                        borderRadius: '4px',
+                        padding: '12px 16px',
+                        marginLeft: '44px',
+                        fontSize: '14px',
+                        color: '#ad8b00',
+                        fontStyle: 'italic'
+                      }}>
+                        📝 {highlightText(conv.note, searchQuery)}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Reply Section with Rich Text Editor - FIXED LAYOUT */}
+        <div style={{ width: '450px', flexShrink: 0 }}>
+          <div style={{ 
+            backgroundColor: '#fff',
+            borderRadius: '8px',
+            padding: '24px',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+            display: 'flex',
+            flexDirection: 'column',
+            height: 'fit-content'
+          }}>
+            <h2 style={{ 
+              fontSize: '18px',
+              fontWeight: 600,
+              color: '#333',
+              marginBottom: '20px',
+              marginTop: 0
+            }}>
+              Reply
+            </h2>
+
+            {/* Rich Text Editor with fixed height */}
+            <div style={{ 
+              marginBottom: '20px',
+              height: '280px',
+              display: 'flex',
+              flexDirection: 'column'
+            }}>
+              <ReactQuill
+                theme="snow"
+                value={replyText}
+                onChange={setReplyText}
+                modules={editorModules}
+                formats={editorFormats}
+                placeholder="Please enter a reply..."
+                style={{
+                  height: '220px',
+                  display: 'flex',
+                  flexDirection: 'column'
+                }}
+              />
+            </div>
+
+            {/* Attachments Section - FIXED */}
+            <div style={{ marginBottom: '20px', marginTop: '10px' }}>
+              <div style={{ 
+                fontSize: '14px',
+                fontWeight: 500,
+                color: '#333',
+                marginBottom: '12px'
+              }}>
+                Attachments
+              </div>
+              <Upload 
+                {...uploadProps} 
+                style={{ width: '100%', display: 'block' }}
+              >
+                <div style={{
+                  border: '2px dashed #d9d9d9',
+                  borderRadius: '4px',
+                  padding: '30px 20px',
+                  textAlign: 'center',
+                  cursor: 'pointer',
+                  transition: 'all 0.3s',
+                  backgroundColor: '#fafafa',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = '#1890ff';
+                  e.currentTarget.style.backgroundColor = '#f0f7ff';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = '#d9d9d9';
+                  e.currentTarget.style.backgroundColor = '#fafafa';
+                }}
+                >
+                  <UploadOutlined style={{ fontSize: '32px', color: '#999', marginBottom: '12px', display: 'block' }} />
+                  <div style={{ fontSize: '14px', color: '#1890ff', marginBottom: '4px', fontWeight: 500 }}>
+                    Click or drag to upload
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#999' }}>
+                    file upload
+                  </div>
+                </div>
+              </Upload>
+              
+              {/* Display uploaded files */}
+              {fileList.length > 0 && (
+                <div style={{ marginTop: '12px' }}>
+                  {fileList.map((file, index) => (
+                    <div key={index} style={{
+                      padding: '8px 12px',
+                      backgroundColor: '#f5f5f5',
+                      borderRadius: '4px',
+                      marginBottom: '8px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}>
+                      <span style={{ fontSize: '13px', color: '#333' }}>{file.name}</span>
+                      <span style={{ fontSize: '12px', color: '#999' }}>
+                        {(file.size / 1024).toFixed(2)} KB
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Send Reply Button */}
+            <Button
+              type="primary"
+              block
+              size="large"
+              onClick={handleSendReply}
+              loading={loading}
+              style={{
+                backgroundColor: '#ffa726',
+                borderColor: '#ffa726',
+                height: '48px',
+                fontSize: '16px',
+                fontWeight: 600,
+                borderRadius: '4px',
+                color: '#fff',
+                marginTop: '10px'
+              }}
+            >
+              Send Reply
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Close Ticket Modal */}
+      <Modal
+        title={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {closeType === 'successful' ? (
+              <CheckCircleOutlined style={{ color: '#52c41a', fontSize: '20px' }} />
+            ) : (
+              <CloseCircleOutlined style={{ color: '#ff4d4f', fontSize: '20px' }} />
+            )}
+            <span style={{ color: '#333' }}>
+              {closeType === 'successful' 
+                ? 'Close Ticket Successfully' 
+                : 'Close Ticket Unsuccessfully'}
+            </span>
+          </div>
+        }
+        open={closeModalVisible}
+        onOk={handleConfirmClose}
+        onCancel={() => setCloseModalVisible(false)}
+        okText="Confirm Close"
+        cancelText="Cancel"
+        confirmLoading={loading}
+        width={600}
+        okButtonProps={{
+          danger: closeType === 'unsuccessful',
+          style: closeType === 'successful' ? { backgroundColor: '#52c41a', borderColor: '#52c41a', color: '#fff' } : { color: '#fff' }
+        }}
+      >
+        <div style={{ padding: '20px 0' }}>
+          <div style={{ marginBottom: '20px' }}>
+            <div style={{ 
+              fontSize: '14px',
+              fontWeight: 500,
+              marginBottom: '8px',
+              color: '#333'
+            }}>
+              Reason for Closing <span style={{ color: '#ff4d4f' }}>*</span>
+            </div>
+            <Select
+              value={closeReason}
+              onChange={setCloseReason}
+              placeholder="Select a reason"
+              style={{ width: '100%' }}
+              size="large"
+            >
+              {closeReasons.map(reason => (
+                <Option key={reason} value={reason}>{reason}</Option>
+              ))}
+            </Select>
+          </div>
+
+          <div>
+            <div style={{ 
+              fontSize: '14px',
+              fontWeight: 500,
+              marginBottom: '8px',
+              color: '#333'
+            }}>
+              Closing Notes <span style={{ color: '#ff4d4f' }}>*</span>
+            </div>
+            <TextArea
+              value={closeNote}
+              onChange={(e) => setCloseNote(e.target.value)}
+              placeholder={
+                closeType === 'successful' 
+                  ? 'Please provide details about how the issue was resolved...'
+                  : 'Please explain why the ticket could not be resolved...'
+              }
+              rows={6}
+              style={{ fontSize: '14px', color: '#333' }}
+            />
+          </div>
+
+          <div style={{
+            marginTop: '16px',
+            padding: '12px',
+            backgroundColor: closeType === 'successful' ? '#f6ffed' : '#fff2f0',
+            border: `1px solid ${closeType === 'successful' ? '#b7eb8f' : '#ffccc7'}`,
+            borderRadius: '4px',
+            fontSize: '13px',
+            color: '#666'
+          }}>
+            <strong style={{ color: '#333' }}>Note:</strong> This action will change the ticket status to{' '}
+            <strong style={{ color: closeType === 'successful' ? '#52c41a' : '#ff4d4f' }}>
+              "Closed {closeType === 'successful' ? 'Successful' : 'Unsuccessful'}"
+            </strong>{' '}
+            and notify all relevant parties.
+          </div>
+        </div>
+      </Modal>
+
+      {/* Custom styles for Rich Text Editor and scrollbar */}
+      <style>{`
+        /* Quill Editor Customization - FIXED HEIGHT */
+        .ql-toolbar.ql-snow {
+          border: 1px solid #d9d9d9;
+          border-radius: 4px 4px 0 0;
+          background-color: #fafafa;
+          flex-shrink: 0;
+        }
+
+        .ql-container.ql-snow {
+          border: 1px solid #d9d9d9;
+          border-radius: 0 0 4px 4px;
+          font-size: 14px;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+          color: #333;
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .ql-editor {
+          min-height: 160px;
+          max-height: 160px;
+          overflow-y: auto;
+          color: #333;
+          flex: 1;
+        }
+
+        .ql-editor.ql-blank::before {
+          color: #bfbfbf;
+          font-style: normal;
+        }
+
+        .ql-editor p,
+        .ql-editor h1,
+        .ql-editor h2,
+        .ql-editor h3,
+        .ql-editor h4,
+        .ql-editor h5,
+        .ql-editor h6,
+        .ql-editor li,
+        .ql-editor span,
+        .ql-editor div {
+          color: #333;
+        }
+
+        .ql-toolbar.ql-snow .ql-stroke {
+          stroke: #666;
+        }
+
+        .ql-toolbar.ql-snow .ql-fill {
+          fill: #666;
+        }
+
+        .ql-toolbar.ql-snow .ql-picker-label {
+          color: #666;
+        }
+
+        .ql-snow .ql-picker-options {
+          background-color: #fff;
+          border: 1px solid #d9d9d9;
+        }
+
+        .ql-snow .ql-picker-item {
+          color: #333;
+        }
+
+        .ql-snow .ql-picker-item:hover {
+          color: #1890ff;
+        }
+
+        /* Upload hover effects */
+        .ant-upload-wrapper {
+          display: block;
+          width: 100%;
+        }
+
+        /* Scrollbar styles */
+        .ant-modal-body::-webkit-scrollbar,
+        div[style*="overflowY: auto"]::-webkit-scrollbar,
+        .ql-editor::-webkit-scrollbar {
+          width: 6px;
+        }
+        
+        .ant-modal-body::-webkit-scrollbar-track,
+        div[style*="overflowY: auto"]::-webkit-scrollbar-track,
+        .ql-editor::-webkit-scrollbar-track {
+          background: #f1f1f1;
+          border-radius: 3px;
+        }
+        
+        .ant-modal-body::-webkit-scrollbar-thumb,
+        div[style*="overflowY: auto"]::-webkit-scrollbar-thumb,
+        .ql-editor::-webkit-scrollbar-thumb {
+          background: #c1c1c1;
+          border-radius: 3px;
+        }
+        
+        .ant-modal-body::-webkit-scrollbar-thumb:hover,
+        div[style*="overflowY: auto"]::-webkit-scrollbar-thumb:hover,
+        .ql-editor::-webkit-scrollbar-thumb:hover {
+          background: #a8a8a8;
+        }
+
+        mark {
+          animation: highlight 0.3s ease;
+        }
+
+        @keyframes highlight {
+          from {
+            background-color: transparent;
+          }
+          to {
+            background-color: #fff566;
+          }
+        }
+
+        /* Ant Design Select dropdown text color */
+        .ant-select-dropdown {
+          color: #333;
+        }
+
+        .ant-select-item {
+          color: #333;
+        }
+
+        .ant-select-item-option-selected {
+          color: #1890ff;
+        }
+
+        /* Input and TextArea text color */
+        .ant-input,
+        .ant-input-affix-wrapper input,
+        .ant-select-selection-item {
+          color: #333 !important;
+        }
+
+        textarea.ant-input {
+          color: #333 !important;
+        }
+
+        /* Dropdown Menu text color */
+        .ant-dropdown-menu-item {
+          color: #333;
+        }
+
+        .ant-dropdown-menu-item:hover {
+          color: #1890ff;
+        }
+
+        /* Upload list styling */
+        .ant-upload-list-item {
+          color: #333;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default memo(TicketDetail);

@@ -1,0 +1,145 @@
+import { ZNUNY_CONFIG } from "./config/MysupportConfig";
+
+// Helper function to create authorization header
+const getAuthHeader = () => {
+  const credentials = btoa(`${ZNUNY_CONFIG.auth.username}:${ZNUNY_CONFIG.auth.password}`);
+  return `Basic ${credentials}`;
+};
+
+// Helper function to make API requests
+const apiRequest = async (endpoint, body = {}) => {
+  try {
+    const url = `${ZNUNY_CONFIG.baseURL}/${endpoint}`;
+    
+    console.log('API Request:', {
+      url,
+      method: 'POST',
+      body: {
+        UserLogin: ZNUNY_CONFIG.credentials.userLogin,
+        ...body,
+      }
+    });
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        ...ZNUNY_CONFIG.headers,
+        'Authorization': getAuthHeader(),
+      },
+      body: JSON.stringify({
+        UserLogin: ZNUNY_CONFIG.credentials.userLogin,
+        Password: ZNUNY_CONFIG.credentials.password,
+        ...body,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('API Error Response:', errorText);
+      throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
+    }
+
+    const data = await response.json();
+    console.log('API Response:', data);
+    return data;
+  } catch (error) {
+    console.error(`API Error (${endpoint}):`, error);
+    throw error;
+  }
+};
+
+// 1. Create a new ticket
+export const createTicket = async (ticketData) => {
+  return apiRequest('TicketCreate', {
+    Ticket: {
+      Title: ticketData.title,
+      Queue: ticketData.queue,
+      Lock: 'unlock',
+      Priority: ticketData.priority || '3 normal',
+      State: ticketData.state || 'new',
+      CustomerUser: ticketData.customerUser,
+      Type: ticketData.type || 'Incident',
+    },
+    Article: {
+      Subject: ticketData.subject || ticketData.title,
+      Body: ticketData.body,
+      ContentType: 'text/plain; charset=utf8',
+    },
+  });
+};
+
+// 2. Get ticket details (supports single or multiple ticket IDs)
+export const getTicket = async (ticketID) => {
+  const ticketIDs = Array.isArray(ticketID) ? ticketID : [ticketID];
+  return apiRequest('TicketGet', {
+    TicketID: ticketIDs,
+  });
+};
+
+// 3. Search for tickets
+export const searchTickets = async (filters = {}) => {
+  return apiRequest('TicketSearch', filters);
+};
+
+// 4. Get ticket history
+export const getTicketHistory = async (ticketID) => {
+  return apiRequest('TicketHistoryGet', {
+    TicketID: ticketID,
+  });
+};
+
+// 5. Update ticket
+export const updateTicket = async (ticketID, updates) => {
+  return apiRequest('TicketUpdate', {
+    TicketID: ticketID,
+    ...updates,
+  });
+};
+
+// 6. Close ticket (with state)
+export const closeTicket = async (ticketID, state, notes, reason) => {
+  return apiRequest('TicketUpdate', {
+    TicketID: ticketID,
+    Ticket: {
+      State: state, // 'closed successful' or 'closed unsuccessful'
+    },
+    Article: {
+      Subject: `Ticket closed ${state}`,
+      Body: `${reason ? `Reason: ${reason}\n\n` : ''}${notes}`,
+      ContentType: 'text/plain; charset=utf8',
+      ArticleType: 'note-internal',
+    },
+  });
+};
+
+// 7. Add article/reply to ticket
+export const addArticleToTicket = async (ticketID, articleData) => {
+  return apiRequest('TicketUpdate', {
+    TicketID: ticketID,
+    Article: {
+      Subject: articleData.subject,
+      Body: articleData.body,
+      ContentType: articleData.contentType || 'text/plain; charset=utf8',
+      ArticleType: articleData.articleType || 'note-external',
+    },
+  });
+};
+
+// Helper function to format ticket data from API response
+export const formatTicketData = (ticket) => {
+  return {
+    key: ticket.TicketID,
+    ticket: ticket.TicketNumber,
+    ticketID: ticket.TicketID,
+    title: ticket.Title,
+    type: ticket.Type,
+    queue: ticket.Queue,
+    state: ticket.State,
+    priority: ticket.Priority,
+    customer: ticket.CustomerID,
+    assignedAgent: ticket.Owner,
+    created: ticket.Created,
+    updated: ticket.Changed,
+    customerUser: ticket.CustomerUserID,
+  };
+};
